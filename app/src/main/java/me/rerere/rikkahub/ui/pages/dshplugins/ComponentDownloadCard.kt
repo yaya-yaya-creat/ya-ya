@@ -23,9 +23,15 @@ import kotlinx.coroutines.launch
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import org.koin.compose.koinInject
 
-/** 内置默认 rootfs 源：把 rootfs-arm64.tgz 传到本仓库 Releases（tag: rootfs-v1）即可一键下载 */
+/**
+ * 默认 rootfs 源：Ubuntu 官方 base（公共 CA，无需自建镜像）。
+ *
+ * 注意这只是「系统本体」：不含 Node.js / npm / git。
+ * 插件宿主与工作区脚本都依赖 Node，装完这套 base 后需要自行补齐运行时
+ * （见卡片里的提示文字）。自用版则直接把预装好的 rootfs 打进 APK。
+ */
 const val DEFAULT_ROOTFS_URL =
-    "https://github.com/yaya-yaya-creat/ya-ya/releases/download/rootfs-v1/rootfs-arm64.tgz"
+    "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.3-base-arm64.tar.gz"
 
 /**
  * 扩展组件（本地宿主 rootfs）按需下载。
@@ -57,6 +63,20 @@ fun ComponentDownloadCard(modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("扩展组件（按需下载）", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Linux 终端需要一份 rootfs。默认填的是 Ubuntu 官方 base（约 30 MB），" +
+                    "它只有系统本体，**不含 Node.js / npm / git**。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "要完整跑起来（插件宿主、工作区脚本都要 Node）：\n" +
+                    "· 直接在对话里跟 AI 说「帮我把工作区的 Node 环境装好」\n" +
+                    "· 或自己在终端执行 apt update && apt install -y nodejs npm git\n" +
+                    "· 或改用别人提供的、已预装运行时的 rootfs 直链",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(status, style = MaterialTheme.typography.bodySmall)
             if (bundled) {
                 Text(
@@ -95,7 +115,9 @@ fun ComponentDownloadCard(modifier: Modifier = Modifier) {
                         }
                     },
                 ) { Text(if (busy) "处理中…" else "下载安装") }
-                TextButton(onClick = { url = DEFAULT_ROOTFS_URL; status = "已填入默认源" }) { Text("默认源") }
+                if (DEFAULT_ROOTFS_URL.isNotBlank()) {
+                    TextButton(onClick = { url = DEFAULT_ROOTFS_URL; status = "已填入默认源" }) { Text("默认源") }
+                }
                 TextButton(onClick = { url = ""; status = "已清空链接" }) { Text("清空") }
             }
         }
