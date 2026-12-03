@@ -10,7 +10,7 @@ private const val TAG = "PluginDependency"
  *
  * 实测发现 DSH 插件分三类：
  *
- * 1. 纯 ctx 型（如 fujiang-armor）
+ * 1. 纯 ctx 型（如提示词类插件）
  *    只用 ctx.systemPrompt / ctx.tools 这些宿主注入的接口，
  *    package.json 要么没有 dependencies，要么只有普通 npm 包。
  *    → 能直接跑，普通依赖 npm install 即可。

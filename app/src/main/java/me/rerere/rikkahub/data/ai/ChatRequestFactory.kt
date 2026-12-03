@@ -241,11 +241,11 @@ class ChatRequestFactory(
                 // 插件提示词：内容全部来自用户安装的插件（APK 不内置任何文本）
                 val pluginPrompt = me.rerere.rikkahub.data.dsh.DshPromptBridge.pluginPrompt
                 if (!pluginPrompt.isNullOrBlank()) {
-                    // 插件正文第一行写的是它自己的角色名（fujiang-armor 0.9.3 是 "You are 年前"），
+                    // 插件正文第一行写的是它自己的角色名（插件 0.9.3 是 "You are 年前"），
                     // 和助手的显示名对不上，模型会自我介绍成那个名字。
                     // 这里统一改成当前助手名，保证界面叫小yi、模型也说小yi。
-                    // 名字由提示词自己写（插件版叫年前，外部文件版叫富江），
-                    // 这里不再做自动替换 —— 之前会把「富江」也换成助手名，改坏人设。
+                    // 名字由提示词自己写（插件版用它自己的角色名，外部文件版用自定义角色名），
+                    // 这里不再做自动替换 —— 之前会把提示词里的角色名也换成助手名，改坏人设。
                     append(pluginPrompt)
                     appendLine()
                 }

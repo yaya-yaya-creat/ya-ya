@@ -40,7 +40,7 @@ data class Assistant(
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBodies: List<CustomBody> = emptyList(),
     val mcpServers: Set<Uuid> = emptySet(),
-    // 富江版：反序列化兜底也给全量。getTools 现在不按这个列表筛选，
+    // 定制版：反序列化兜底也给全量。getTools 现在不按这个列表筛选，
     // 保留它是为了设置页的开关还能正常显示当前状态。
     val localTools: List<LocalToolOption> = listOf(
         LocalToolOption.JavascriptEngine,

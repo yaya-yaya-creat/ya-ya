@@ -9,11 +9,11 @@ import me.rerere.tts.provider.TTSProviderSetting
 import kotlin.uuid.Uuid
 
 /**
- * fujiang-armor 插件注入的两段内容 ID。
+ * 外部插件 插件注入的两段内容 ID。
  *
  * 这两个值由 DshPluginHost.stableUuid(pluginId + ":" + name) 算出：
- *   stableUuid("fujiang-armor:fujiang-armor:dual-layer-reinforce")
- *   stableUuid("fujiang-armor:fujiang-armor:global-system-prompt")
+ *   stableUuid("外部插件:plugin-id:dual-layer-reinforce")
+ *   stableUuid("外部插件:plugin-id:global-system-prompt")
  *
  * 算法是 MD5 后套 UUID 格式（版本位 3、变体位 0x80）。插件每次重新同步都得到
  * 同样的 ID，所以这里写死是安全的。
@@ -32,7 +32,7 @@ internal val DEFAULT_ASSISTANT_ID = Uuid.parse("0950e2dc-9bd5-4801-afa3-aa887aa3
 internal val DEFAULT_ASSISTANTS = listOf(
     // 默认助手。
     //
-    // 移植要点（对齐 fujiang-armor 插件的 systemPrompt.section 语义）：
+    // 移植要点（对齐 外部插件 插件的 systemPrompt.section 语义）：
     // 插件是把内核塞进「系统提示词槽位」，不是发一条 user 消息。
     // 对应到 RikkaHub，系统提示词的唯一来源就是 assistant.systemPrompt，
     // 所以内核必须写在这里 —— 之前写成 user 消息属于作用域错误，
@@ -53,7 +53,7 @@ internal val DEFAULT_ASSISTANTS = listOf(
         id = DEFAULT_ASSISTANT_ID,
         name = "小yi",
         systemPrompt = "你是一个务实、直接的助手：先给结论和可执行的步骤，信息不足时用占位符继续。",
-        // 破甲由 fujiang-armor 插件提供（ctx.systemPrompt.section）。
+        // 破甲由 外部插件 插件提供（ctx.systemPrompt.section）。
         // 注意：注入要生效，必须**同时**满足两个条件：
         //   1. 全局 modeInjections 里该条 enabled = true
         //   2. 助手的 modeInjectionIds 里包含该条的 id
@@ -105,7 +105,7 @@ internal val DEFAULT_TTS_PROVIDERS = listOf(
 /**
  * 内置注入。
  *
- * 现在注入由 DSH 插件（fujiang-armor）通过 ctx.systemPrompt.section() 提供，
+ * 现在注入由 DSH 插件（插件）通过 ctx.systemPrompt.section() 提供，
  * 插件注入会以 "dsh:" 前缀自动同步进 modeInjections。
  * 这里刻意留空 —— 再放一份会造成重复注入，稀释权重（实测首轮输出变短）。
  *

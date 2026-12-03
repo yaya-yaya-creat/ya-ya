@@ -35,7 +35,7 @@ import me.rerere.rikkahub.data.ai.armor.ArmorVerdict
 import me.rerere.rikkahub.data.ai.armor.ArmorVerdictLevel
 
 /**
- * 富江破甲状态条 —— 对应插件 client.js 的 ArmorDock。
+ * 注入状态条 —— 对应插件 client.js 的 ArmorDock。
  *
  * 三种显示状态：
  * - 执行中：绿点呼吸动画，显示「执行中…」

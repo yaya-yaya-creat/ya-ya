@@ -77,7 +77,7 @@ sealed class DshHostEvent {
 data class DshSlotInfo(
     /** 槽位名，如 conversation.input.dock */
     val slotName: String,
-    /** 插件给的唯一 id，如 fujiang-armor:badge */
+    /** 插件给的唯一 id，如 plugin-id:badge */
     val id: String,
     /** 排序权重，小的在前 */
     val order: Int = 0,

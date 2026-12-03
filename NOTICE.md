@@ -40,12 +40,16 @@
 
 ## 已移除的第三方素材
 
-为规避来源不明的素材，以下内容已从仓库删除：
+按 edition 划分素材归属：
 
-| 内容 | 位置 | 原因 |
+| 内容 | 位置 | 说明 |
 |---|---|---|
-| 第三方角色立绘 | `res/drawable-nodpi/avatar_default_fujiang.png` | 角色形象版权不明；默认头像改用应用自身图标 |
-| 两个音效片段 | `res/raw/bingbingbing.mp3`、`res/raw/gangguan.mp3` | 来源不可考；相关设置项已置空 |
+| 角色立绘 | 仅 `app/src/self/res/drawable-nodpi/avatar_anime.png`，**不入库** | 由 AI 生成，未使用第三方画师作品；开源版改用几何占位图 |
+| 开源版图标与占位头像 | `app/src/open/res/` | 由 AI 生成的原创图与几何占位图，随仓库分发 |
+| 两个音效片段 | `app/src/main/res/raw/bingbingbing.mp3`、`gangguan.mp3` | 由 AI 生成，两版均包含 |
+| 语音识别提示音 | `app/src/main/res/raw/asr_start.mp3`、`asr_stop.mp3` | 随语音功能提供 |
+
+自用版专属素材（`app/src/self/`）通过 `.gitignore` 排除，不进入本仓库。
 
 ## 联系方式
 

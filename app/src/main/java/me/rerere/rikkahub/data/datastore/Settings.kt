@@ -36,7 +36,7 @@ data class Settings(
     val developerMode: Boolean = false,
     val displaySetting: DisplaySetting = DisplaySetting(),
     /** 工具调用权限模式（对应输入框 🛡） */
-    // 富江版：默认完全访问。原版是 CONFIRM（每个写操作都要点头），
+    // 定制版：默认完全访问。原版是 CONFIRM（每个写操作都要点头），
     // 那样 AI 连"看屏幕再点一下"这种循环都跑不顺。
     val permissionMode: PermissionMode = PermissionMode.FULL_ACCESS,
 
@@ -250,12 +250,12 @@ data class PhoneControlSetting(
     val mode: PhoneControlMode = PhoneControlMode.WIRELESS,
 
     /** 允许 AI 操作这台手机（总开关） */
-    // 富江版：默认授权。总闸关着的时候模型连点一下都做不到，
+    // 定制版：默认授权。总闸关着的时候模型连点一下都做不到，
     // 有权限模式（🛡）兜着，真正的边界交给那三档，而不是这个开关。
     val allowAi: Boolean = true,
 
     /** 敏感操作二次确认 */
-    // 富江版：开 App、输入文字这类敏感动作默认要用户点头。
+    // 定制版：开 App、输入文字这类敏感动作默认要用户点头。
     // 高危权限（全盘、悬浮窗、装应用）另有 request_permission 工具单独把关。
     val confirmSensitive: Boolean = true,
 

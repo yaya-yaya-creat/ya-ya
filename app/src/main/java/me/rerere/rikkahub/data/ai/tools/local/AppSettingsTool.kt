@@ -141,7 +141,7 @@ internal fun buildAppSettingsTool(settingsStore: SettingsStore, context: Context
                     restoreSettingsBackup(context, settingsStore, name)
                 }
 
-                // 富江版：set_provider 只能改已有厂商，模型没法凭空造一个出来。
+                // 定制版：set_provider 只能改已有厂商，模型没法凭空造一个出来。
                 // add_provider 补上这一步：直接建 OpenAI 兼容厂商，模型名可带一个。
                 "add_provider" -> {
                     val name = p["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }

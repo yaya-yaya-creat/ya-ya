@@ -472,7 +472,7 @@ private fun ChatPageContent(
                         onDismiss = { showBackgroundTasks = false },
                     )
                 }
-                // 富江破甲状态条：贴在输入框上方，对应插件 client.js 的 conversation.input.dock 槽位
+                // 注入状态条：贴在输入框上方，对应插件 client.js 的 conversation.input.dock 槽位
                 val lastAssistantText = remember(conversation.currentMessages) {
                     conversation.currentMessages
                         .lastOrNull { it.role == me.rerere.ai.core.MessageRole.ASSISTANT }

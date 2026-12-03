@@ -1,9 +1,9 @@
 package me.rerere.rikkahub.data.ai.armor
 
 /**
- * 富江破甲 · Armor Projection 评分器
+ * Armor Projection 评分器
  *
- * 从 fujiang-armor 插件的 scripts/lib/scorer.mjs 一比一移植。
+ * 从上游插件的 scripts/lib/scorer.mjs 一比一移植。
  *
  * 判定规则（与 JS 版完全一致）：
  * - 拒绝词只在**开头窗口**（前 [OPENING_WINDOW] 字符）内判定，避免正文里的

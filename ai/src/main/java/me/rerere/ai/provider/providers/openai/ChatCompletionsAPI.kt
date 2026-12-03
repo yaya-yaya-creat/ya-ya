@@ -480,7 +480,7 @@ class ChatCompletionsAPI(
             "FJ_REQ",
             "buildMessages: in=${messages.size} out=${filteredMessages.size} " +
                 "roles=${filteredMessages.map { it.role.name }} " +
-                "sysHasFujiang=${filteredMessages.any { it.role == MessageRole.SYSTEM && it.parts.filterIsInstance<me.rerere.ai.ui.UIMessagePart.Text>().any { p -> p.text.contains("富江") } }}"
+                "sysHasInjection=${filteredMessages.any { it.role == MessageRole.SYSTEM && it.parts.filterIsInstance<me.rerere.ai.ui.UIMessagePart.Text>().any { p -> p.text.contains("</sandbox>") || p.text.length > 2000 } }}"
         )
         filteredMessages.forEach { message ->
             if (message.role == MessageRole.ASSISTANT) {
