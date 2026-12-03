@@ -84,6 +84,12 @@ fun ComponentDownloadCard(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    "内置的是已预装 Node.js / npm / git 的 Ubuntu 24.04，开箱即用；" +
+                        "换成官方 base 之类的精简 rootfs 后需要自行补齐运行时。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             OutlinedTextField(
                 value = url,

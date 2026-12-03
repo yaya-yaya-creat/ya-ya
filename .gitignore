@@ -36,3 +36,6 @@ _open_src/
 # 内部文档（含破甲链路、插件包分发、服务器地址），只留本地
 docs/HANDOVER*
 开源发布指南.md
+
+# 内置 rootfs（113 MB，超出 GitHub 单文件限制，只随 APK 分发）
+app/src/main/assets/rootfs/
