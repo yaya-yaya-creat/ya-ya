@@ -69,6 +69,8 @@ private data class Sheet(
 
 private object PetPack {
     private var loaded = false
+    /** pack.json 是否真的读到了；false 时调用方应完全不渲染，别留空阴影 */
+    private var available = false
     private var fps = 10
     private val states = mutableMapOf<String, JSONObject>()
     private val transitions = mutableMapOf<String, JSONObject>()
@@ -79,6 +81,7 @@ private object PetPack {
         // 精简包（开源版）不带桌宠资源，缺包时静默降级为「不显示桌宠」，
         // 不能让 FileNotFoundException 顺着 LaunchedEffect 冒到主线程把 App 打死。
         loaded = true
+        available = false
         runCatching {
             val root = JSONObject(
                 context.assets.open(PET_DIR + "/pack.json").bufferedReader().use { it.readText() }
@@ -90,9 +93,15 @@ private object PetPack {
             root.optJSONObject("transitions")?.let { tr ->
                 tr.keys().forEach { k -> transitions[k] = tr.getJSONObject(k) }
             }
+            available = true
         }.onFailure {
             android.util.Log.w("DeskPet", "pet pack unavailable: " + it.message)
         }
+    }
+
+    fun isAvailable(context: Context): Boolean {
+        ensure(context)
+        return available
     }
 
     /** 只保留最近两个图集，其余立即回收，避免 native heap 越积越大 */
@@ -148,6 +157,9 @@ fun DeskPet(
     opacity: Float = 1f,
 ) {
     val context = LocalContext.current
+    // 精简包没有 pets 资源：直接不渲染，否则底下的椭圆阴影会留下一条黑影
+    if (!PetPack.isAvailable(context)) return
+
     val scope = rememberCoroutineScope()
 
     var loop by remember { mutableStateOf<Sheet?>(null) }
