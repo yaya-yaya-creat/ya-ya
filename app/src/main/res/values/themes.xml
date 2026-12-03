@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- 窗口背景与 Compose 开启动画同一色值。
+       冷启动首帧直接是暖白，接着 Compose 画同色背景 + 图标做缩小动画，
+       全程只有一套渲染，不会出现"系统 Splash 一段 + Compose 一段"的断层。 -->
+  <style name="Theme.Rikkahub" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#FFFFFDFB</item>
+    <item name="android:windowDisablePreview">false</item>
+  </style>
+</resources>

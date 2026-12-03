@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Phone Use 的无障碍服务配置。
+
+  关键几项：
+    canRetrieveWindowContent  必须为 true，否则读不到界面元素
+    canPerformGestures        允许 dispatchGesture，点击/滑动靠它
+    canTakeScreenshot         Android 11+ 的截屏接口
+    flagRetrieveInteractiveWindows  能拿到所有窗口（含弹窗、分屏）
+    flagReportViewIds        带上控件 id，AI 定位更准
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAllMask"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canPerformGestures="true"
+    android:canRequestFilterKeyEvents="false"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/phone_use_a11y_description"
+    android:notificationTimeout="100"
+    android:summary="@string/phone_use_a11y_summary" />

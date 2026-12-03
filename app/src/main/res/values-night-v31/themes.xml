@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- 深色模式同样锁暖白，保证"纯暖白 → 暖白动画 → 主界面"全程同色。 -->
+  <style name="Theme.Rikkahub" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#FFFFFDFB</item>
+    <item name="android:colorBackground">#FFFFFDFB</item>
+    <item name="android:windowSplashScreenBackground">#FFFFFDFB</item>
+    <item name="android:windowSplashScreenAnimationDuration">0</item>
+  </style>
+</resources>

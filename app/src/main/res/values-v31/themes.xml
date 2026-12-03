@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Android 12+ 强制 SplashScreen。
+       两处坑：
+       1) 背景色读 windowSplashScreenBackground，未设会回落到 colorBackground
+          —— 深色模式下是黑的，于是出现"黑一段 + 暖白一段"的断裂。
+       2) 系统 Splash 的图标会被强制套圆形遮罩、按规范缩放，
+          与 Compose 里那张方形大图在形状和尺寸上都对不上，必然看出接缝。
+
+       结论：系统这一层只保留纯背景色，不放图标。
+       于是冷启动流程变成：
+         纯暖白(系统，几十毫秒) → 暖白底+大图淡入并缩小(Compose) → 主界面
+       同色同底，没有形状切换，视觉上是一段。动画全部由 Compose 掌控。 -->
+  <style name="Theme.Rikkahub" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">#FFFFFDFB</item>
+    <item name="android:colorBackground">#FFFFFDFB</item>
+    <item name="android:windowSplashScreenBackground">#FFFFFDFB</item>
+    <item name="android:windowSplashScreenAnimationDuration">0</item>
+  </style>
+</resources>

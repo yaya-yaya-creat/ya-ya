@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Android < 12：没有系统 Splash，冷启动首帧就是 windowBackground，
+       这里与 Compose 开启动画同色，交接时不会闪。 -->
+  <style name="Theme.Rikkahub" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#FFFFFDFB</item>
+  </style>
+</resources>

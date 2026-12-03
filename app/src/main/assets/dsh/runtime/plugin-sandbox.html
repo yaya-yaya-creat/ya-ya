@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DSH Plugin Sandbox</title>
+<style>
+  :root { color-scheme: light dark; }
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* DSH Go 观感基线：官方面板用的是这套字号/圆角/卡片层级 */
+  :root {
+    --dsh-bg: transparent;
+    --dsh-card: #fffdfe;
+    --dsh-text: #2b2430;
+    --dsh-sub: #7c7480;
+    --dsh-line: rgba(60,30,40,.10);
+    --dsh-accent: #6b7cf0;
+    --dsh-radius: 18px;
+  }
+  body { background: transparent; color: var(--dsh-text); }
+  #dsh-chips { display: none; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; }
+  .dsh-chip { border: 1px solid var(--dsh-line, #e3e3e3); background: transparent; color: var(--dsh-sub, #666);
+    font-size: 12px; padding: 5px 12px; border-radius: 999px; }
+  .dsh-chip.on { background: var(--dsh-accent, #4a63d8); border-color: transparent; color: #fff; }
+  #dsh-slot-root { display: flex; flex-direction: column; gap: 10px; padding: 2px 0; }
+  #dsh-slot-root > * { background: var(--dsh-card); border-radius: var(--dsh-radius); padding: 14px; box-sizing: border-box; }
+  #dsh-slot-root h1, #dsh-slot-root h2, #dsh-slot-root h3 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+  #dsh-slot-root input, #dsh-slot-root select, #dsh-slot-root textarea {
+    font: inherit; color: inherit; background: #f7f7fa; border: 1px solid var(--dsh-line);
+    border-radius: 10px; padding: 8px 10px; width: 100%; box-sizing: border-box;
+  }
+  #dsh-slot-root button {
+    font: inherit; border: none; border-radius: 10px; padding: 10px 14px;
+    background: var(--dsh-accent); color: #fff;
+  }
+  #dsh-slot-root button:disabled { opacity: .45; }
+  #dsh-slot-root label { color: var(--dsh-sub); font-size: 12.5px; }
+  #dsh-slot-root input[type=range] { padding: 0; background: transparent; }
+  .dsh-error {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(239,68,68,.12);
+    border: 1px solid rgba(239,68,68,.4);
+    color: #ef4444;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+</head>
+<body>
+<div id="dsh-chips"></div>
+  <div id="dsh-slot-root"></div>
+
+<script src="preact.umd.js"></script>
+<script src="hooks.umd.js"></script>
+<script>
+/**
+ * DSH 插件客户端沙箱。
+ *
+ * 作用：让插件的 client.js（浏览器端脚本）能在 Android WebView 里真的跑起来。
+ *
+ * 原版 DSH 的 web 前端会提供 window.__ModuleLoader__ 和 require("react")。
+ * Android 宿主没有这些，所以这里补一套最小实现：
+ *   - __ModuleLoader__.load({ id, factory }) 收下插件模块
+ *   - require("react") 返回 Preact（API 兼容 createElement/useState/useEffect/useRef）
+ *   - ctx.slots.register(spec, Component) 记录组件，稍后按槽位名渲染
+ *   - ctx.slots.inject(name, fn) 立即执行 fn（插件的注册动作都写在这里）
+ *   - props.useProjection(id) 由宿主回填运行期状态（比如破甲的 verdict）
+ */
+(function () {
+  "use strict";
+
+  var Preact = window.preact;
+  var Hooks = window.preactHooks;
+  if (!Preact) {
+    document.body.innerHTML = '<div class="dsh-error">preact 未加载，插件面板不可用</div>';
+    return;
+  }
+
+  // ---- React 兼容层 ----
+  // 插件只用到 createElement / useState / useEffect / useRef，
+  // 其余的用 Preact 同名实现兜底即可。
+  // React 18 的 hook 面 Preact 没有全给，插件一旦用到就直接 TypeError。
+  // 这里按最小可用语义补齐（useSyncExternalStore 是 dsh-token-optimizer 崩的那处）。
+  var useIdSeq = 0;
+  function useSyncExternalStoreShim(subscribe, getSnapshot) {
+    var pair = Hooks.useState(function () { try { return getSnapshot(); } catch (e) { return undefined; } });
+    Hooks.useEffect(function () {
+      var alive = true;
+      function refresh() {
+        if (!alive) return;
+        var next;
+        try { next = getSnapshot(); } catch (e) { return; }
+        pair[1](next);
+      }
+      var unsub = typeof subscribe === "function" ? subscribe(refresh) : null;
+      refresh();
+      return function () { alive = false; if (typeof unsub === "function") unsub(); };
+    }, [subscribe]);
+    return pair[0];
+  }
+  function noop() {}
+  function runNow(cb) { try { if (typeof cb === "function") cb(); } catch (e) {} }
+
+  var React = {
+    version: "18.3.1",
+    createElement: Preact.createElement,
+    cloneElement: Preact.cloneElement,
+    createRef: function () { return { current: null }; },
+    isValidElement: Preact.isValidElement,
+    Fragment: Preact.Fragment,
+    Component: Preact.Component,
+    PureComponent: Preact.Component,
+    StrictMode: Preact.Fragment,
+    Suspense: Preact.Suspense,
+    Children: Preact.Children,
+    // React.memo / forwardRef / createContext / lazy：Preact 有对应实现，
+    // 但 react-compat 入口没全导出，插件一 import 就 TypeError。
+    memo: function (C, cmp) {
+      var M = function (p) { return Preact.createElement(C, p); };
+      M.displayName = (C && (C.displayName || C.name)) || "Memo";
+      M.__isMemo = true; M.__cmp = cmp || null;
+      return M;
+    },
+    forwardRef: function (C) {
+      var F = function (p) {
+        var args = {};
+        if (p) Object.keys(p).forEach(function (k) { args[k] = p[k]; });
+        if (p && p.ref) args.ref = p.ref;
+        return Preact.createElement(C, args);
+      };
+      F.displayName = (C && (C.displayName || C.name)) || "ForwardRef";
+      return F;
+    },
+    createContext: Preact.createContext,
+    lazy: function (factory) {
+      var L = function (p) { return Preact.createElement(factory, p); };
+      L.__isLazy = true;
+      return L;
+    },
+    useState: Hooks.useState,
+    useEffect: Hooks.useEffect,
+    useRef: Hooks.useRef,
+    useMemo: Hooks.useMemo,
+    useCallback: Hooks.useCallback,
+    useReducer: Hooks.useReducer,
+    useContext: Hooks.useContext,
+    useLayoutEffect: Hooks.useLayoutEffect,
+    useImperativeHandle: noop,
+    useDebugValue: noop,
+    useInsertionEffect: Hooks.useEffect,
+    useSyncExternalStore: useSyncExternalStoreShim,
+    useMutableSource: function (source, getSnapshot) {
+      try { return getSnapshot(source); } catch (e) { return undefined; }
+    },
+    useDeferredValue: function (value) { return value; },
+    useTransition: function () { return [false, runNow]; },
+    useId: function () { useIdSeq += 1; return "dsh-id-" + useIdSeq; },
+    startTransition: runNow,
+    flushSync: runNow,
+    unstable_batchedUpdates: function (cb) { runNow(cb); },
+    // 注意：这个对象里 memo/forwardRef 出现过两次，后写的会覆盖前面的。
+    // Preact 某些构建没有 memo，直接用会 undefined → 插件 (0, react.memo) 报错。
+    createContext: Preact.createContext || function (v) {
+      return { Provider: Preact.Fragment, Consumer: Preact.Fragment, _value: v };
+    },
+    forwardRef: Preact.forwardRef || function (C) { return C; },
+    memo: Preact.memo || function (C) {
+      var M = function (p) { return Preact.createElement(C, p); };
+      M.displayName = (C && (C.displayName || C.name)) || "Memo";
+      return M;
+    },
+  };
+
+  // ---- 插件注册表 ----
+  var modules = {};          // id -> module.exports
+  var slotComponents = {};   // slotName -> [{ id, order, Component, pluginId }]
+  var projections = {};      // pluginId -> state（宿主回填）
+  var pending = [];          // 宿主推来的待处理动作
+  var errorLog = [];
+
+  function bridgePost(msg) {
+    if (window.DshBridge && typeof window.DshBridge.postMessage === "function") {
+      try { window.DshBridge.postMessage(JSON.stringify(msg)); } catch (e) {}
+    }
+  }
+
+  // ---- 相对路径 fetch：转给宿主（Kotlin）去请求 127.0.0.1:8788 ----
+  var __netSeq = 0, __netPending = {};
+  window.__dshNetResolve = function (id, ok, body) {
+    var p = __netPending[id]; if (!p) return; delete __netPending[id];
+    if (ok) p.resolve(body); else p.reject(new Error(body || "fetch failed"));
+  };
+  (function () {
+    var orig = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === "string" ? input : (input && input.url) || "";
+      if (/^(https?:)?\/\//i.test(url) || /^data:/i.test(url)) {
+        return orig ? orig.apply(window, arguments) : Promise.reject(new Error("no fetch"));
+      }
+      var id = "n" + (++__netSeq);
+      var pr = new Promise(function (resolve, reject) { __netPending[id] = { resolve: resolve, reject: reject }; });
+      try { bridgePost({ type: "net.fetch", id: id, path: url, method: (init && init.method) || "GET" }); } catch (e) {}
+      return pr.then(function (body) {
+        return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+      });
+    };
+  })();
+
+  // 插件常直接摸 window 上的宿主句柄（window.dsh / host / dshHost…）并 .bind，
+  // 缺任何一个都会 "Cannot read properties of undefined (reading 'bind')"。
+  try {
+    ["dsh", "dshHost", "host", "dshRuntime", "dshClient", "DSH"].forEach(function (k) {
+      if (!window[k]) window[k] = makeSafeStub("window." + k, 0);
+    });
+  } catch (e) {}
+
+  function reportError(where, err) {
+    var text = where + ": " + (err && err.stack ? err.stack : String(err));
+    errorLog.push(text);
+    console.error("[sandbox]", text);
+    bridgePost({ type: "error", message: text });
+  }
+
+  // ---- 兜底 stub：任何未实现的模块都返回"万能可调用对象"，避免 "x is not a function" ----
+  function makeSafeStub(name, depth) {
+    depth = depth || 0;
+    var target = function () { return makeSafeStub(name, depth + 1); };
+    if (depth > 6) return function () {};
+    return new Proxy(target, {
+      get: function (t, prop) {
+        if (prop === "then") return undefined;            // 别被当成 Promise
+        if (prop === Symbol.toPrimitive) return function () { return ""; };
+        if (prop === "toString") return function () { return "[stub:" + name + "]"; };
+        if (prop === "__esModule") return true;
+        if (prop === "default") return makeSafeStub(name, depth + 1);
+        return makeSafeStub(name, depth + 1);
+      },
+      apply: function () { return makeSafeStub(name, depth + 1); },
+      construct: function () { return makeSafeStub(name, depth + 1); },
+    });
+  }
+
+  // ---- 常用模块的最小实现（不实现就会整段 client.js 崩）----
+  var cryptoStub = {
+    randomUUID: function () {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    },
+    getRandomValues: function (arr) {
+      for (var i = 0; i < arr.length; i++) arr[i] = (Math.random() * 256) | 0;
+      return arr;
+    },
+  };
+  var pathStub = {
+    join: function () { return Array.prototype.slice.call(arguments).join("/").replace(/\/+/g, "/"); },
+    resolve: function () { return Array.prototype.slice.call(arguments).join("/"); },
+    dirname: function (p) { return String(p).replace(/\/[^/]*$/, "") || "."; },
+    basename: function (p) { return String(p).replace(/^.*\//, ""); },
+    extname: function (p) { var m = String(p).match(/\.[^./]*$/); return m ? m[0] : ""; },
+    sep: "/",
+  };
+  var eventsStub = {
+    EventEmitter: function () {
+      this.on = function () { return this; };
+      this.off = function () { return this; };
+      this.once = function () { return this; };
+      this.emit = function () { return false; };
+      this.removeListener = function () { return this; };
+    },
+  };
+  var BUILTIN_SHIMS = {
+    "react/jsx-runtime": {
+      jsx: function (type, props, key) { return React.createElement(type, props); },
+      jsxs: function (type, props, key) { return React.createElement(type, props); },
+      Fragment: React.Fragment,
+    },
+    "react/jsx-dev-runtime": {
+      jsxDEV: function (type, props) { return React.createElement(type, props); },
+      Fragment: React.Fragment,
+    },
+    "react-dom": {
+      createPortal: function (child) { return child; },
+      flushSync: function (fn) { try { if (typeof fn === "function") fn(); } catch (e) {} },
+      render: function () {},
+      hydrate: function () {},
+      unmountComponentAtNode: function () {},
+      findDOMNode: function () { return null; },
+      unstable_batchedUpdates: function (fn) { try { if (typeof fn === "function") fn(); } catch (e) {} },
+      version: "18.3.1",
+    },
+    "react-dom/client": {
+      createRoot: function () {
+        return { render: function () {}, unmount: function () {} };
+      },
+    },
+    path: pathStub,
+    "node:path": pathStub,
+    fs: { readFileSync: function () { return ""; }, existsSync: function () { return false; }, promises: {} },
+    "node:fs": { readFileSync: function () { return ""; }, existsSync: function () { return false; }, promises: {} },
+    os: { platform: function () { return "android"; }, homedir: function () { return "/"; }, tmpdir: function () { return "/tmp"; } },
+    "node:os": { platform: function () { return "android"; }, homedir: function () { return "/"; }, tmpdir: function () { return "/tmp"; } },
+    crypto: cryptoStub,
+    "node:crypto": cryptoStub,
+    events: eventsStub,
+    "node:events": eventsStub,
+    util: { inspect: function (v) { try { return JSON.stringify(v); } catch (e) { return String(v); } }, format: function () { return Array.prototype.join.call(arguments, " "); } },
+    url: { URL: window.URL, URLSearchParams: window.URLSearchParams },
+    buffer: { Buffer: { from: function (s) { return s; }, isBuffer: function () { return false; } } },
+  };
+
+  // ---- require 实现 ----
+  function makeRequire(pluginId) {
+    return function require(name) {
+      if (name === "react") return React;
+      if (name === "react-dom") return { render: Preact.render, createPortal: function (c) { return c; } };
+      if (BUILTIN_SHIMS[name]) return BUILTIN_SHIMS[name];
+      // 插件之间的互相依赖在这里不做真实解析，返回一个空壳，
+      // 让它 import 不炸；需要真依赖时由宿主另外注入。
+      var shim = modules[name];
+      if (shim) return shim;
+      console.warn("[sandbox] unresolved require:", name, "from", pluginId, "-> safe stub");
+      return makeSafeStub(name, 0);
+    };
+  }
+
+  // ---- Node 全局兜底 ----
+  window.global = window.global || window;
+  window.process = window.process || { env: {}, platform: "android", versions: {}, argv: [], cwd: function () { return "/"; }, nextTick: function (f) { setTimeout(f, 0); } };
+
+  // ---- ModuleLoader ----
+  window.__ModuleLoader__ = {
+    load: function (spec) {
+      var id = spec && spec.id ? spec.id : "unknown";
+      try {
+        var factory = spec.factory;
+        var module = { exports: {} };
+        var exportsObj = factory(makeRequire(id));
+        modules[id] = exportsObj || module.exports || {};
+        bridgePost({ type: "module-loaded", pluginId: id });
+        // 模块加载完立刻跑它的 apply（插件在里面做 slots 注册）
+        var mod = modules[id];
+        if (mod && typeof mod.apply === "function") {
+          var ctx = makeCtx(id);
+          try {
+            mod.apply(ctx);
+          } catch (e) {
+            reportError("apply(" + id + ")", e);
+          }
+        }
+      } catch (e) {
+        reportError("load(" + id + ")", e);
+      }
+    },
+    // 有些插件会用 register 而不是 load
+    register: function (spec) { window.__ModuleLoader__.load(spec); },
+  };
+
+  // ---- 插件上下文 ----
+  function makeCtx(pluginId) {
+    // 本地存储（插件常用 ctx.storage）
+    var storeKey = "dshplugin:" + pluginId + ":";
+    var storage = {
+      get: function (k, d) {
+        try {
+          var v = window.localStorage.getItem(storeKey + k);
+          return v == null ? d : JSON.parse(v);
+        } catch (e) { return d; }
+      },
+      set: function (k, v) { try { window.localStorage.setItem(storeKey + k, JSON.stringify(v)); } catch (e) {} },
+      remove: function (k) { try { window.localStorage.removeItem(storeKey + k); } catch (e) {} },
+      clear: function () {
+        try {
+          for (var i = window.localStorage.length - 1; i >= 0; i--) {
+            var key = window.localStorage.key(i);
+            if (key && key.indexOf(storeKey) === 0) window.localStorage.removeItem(key);
+          }
+        } catch (e) {}
+      },
+    };
+    function bridgeCall(type, payload) {
+      try { bridgePost({ type: type, pluginId: pluginId, payload: payload || {} }); } catch (e) {}
+    }
+    return {
+      pluginId: pluginId,
+      storage: storage,
+      log: function () { console.log.apply(console, ["[plugin:" + pluginId + "]", ].concat(Array.prototype.slice.call(arguments))); },
+      // 网络/界面/宿主能力：未实现的一律安全 stub，避免插件整段崩
+      net: makeSafeStub("ctx.net", 0),
+      ui: {
+        toast: function (msg) { bridgeCall("ui.toast", { message: String(msg) }); },
+        // 把文本送进聊天输入框（不自动发送，用户自己按发送）
+        fillInput: function (text) { bridgeCall("ui.fillInput", { text: String(text) }); },
+        sendMessage: function (text) { bridgeCall("ui.fillInput", { text: String(text) }); },
+      },
+      host: makeSafeStub("ctx.host", 0),
+      conversation: {
+        // 只读最近一条助手消息的文本（宿主回填），拿不到时返回空数组
+        lastMessages: function () { return (window.__dshLastMessages || []).slice(); },
+        requestLastMessages: function (n) { bridgeCall("conversation.read", { limit: n || 3 }); },
+      },
+      tools: makeSafeStub("ctx.tools", 0),
+      config: {},
+      slots: {
+        register: function (spec, Component) {
+          var slotName = (spec && spec.name) || "";
+          var slotId = (spec && spec.id) || pluginId;
+          var order = (spec && spec.order) || 0;
+          if (!slotName || typeof Component !== "function") {
+            reportError("slots.register", new Error("bad spec or component: " + slotName));
+            return function () {};
+          }
+          if (!slotComponents[slotName]) slotComponents[slotName] = [];
+          // 同 id 覆盖
+          slotComponents[slotName] = slotComponents[slotName].filter(function (s) {
+            return s.id !== slotId;
+          });
+          slotComponents[slotName].push({
+            id: slotId, order: order, Component: Component, pluginId: pluginId,
+          });
+          slotComponents[slotName].sort(function (a, b) { return a.order - b.order; });
+          bridgePost({ type: "slot-registered", pluginId: pluginId, slotName: slotName, id: slotId, order: order });
+          renderAll();
+          return function () {
+            slotComponents[slotName] = (slotComponents[slotName] || []).filter(function (s) {
+              return s.id !== slotId;
+            });
+            renderAll();
+          };
+        },
+        inject: function (name, fn) {
+          try { if (typeof fn === "function") fn(); }
+          catch (e) { reportError("slots.inject(" + name + ")", e); }
+          return function () {};
+        },
+      },
+      // 插件用 ctx.get("sessionProjections") 之类，宿主能提供的就这几样
+      get: function (name) {
+        if (name === "sessionProjections") return undefined;
+        return undefined;
+      },
+      effect: function (fn) {
+        try { if (typeof fn === "function") fn(); } catch (e) { reportError("effect", e); }
+        return function () {};
+      },
+      on: function () { return function () {}; },
+      emit: function () {},
+      logger: {
+        info: function () { console.log.apply(console, ["[plugin]"].concat([].slice.call(arguments))); },
+        warn: function () { console.warn.apply(console, ["[plugin]"].concat([].slice.call(arguments))); },
+        error: function () { console.error.apply(console, ["[plugin]"].concat([].slice.call(arguments))); },
+        debug: function () {},
+      },
+    };
+  }
+
+  // ---- 渲染 ----
+  // 每个插件一份持久化配置（localStorage），并包成 DSH 的 settings 服务形状。
+  // 插件读 ctx.get("settings") / ctx.services.settings 就能拿到，不再是 undefined。
+  function makeSettingsService(pluginId) {
+    var KEY = "dsh.plugin." + pluginId + ".config";
+    var listeners = [];
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; }
+    }
+    function save(obj) {
+      try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch (e) {}
+      listeners.forEach(function (f) { try { f(obj); } catch (e) {} });
+    }
+    return {
+      ready: true,
+      all: load,
+      get: function (key, dflt) {
+        var o = load();
+        if (key === undefined || key === null) return o;
+        return Object.prototype.hasOwnProperty.call(o, key) ? o[key] : dflt;
+      },
+      set: function (key, value) {
+        var o = load();
+        if (key && typeof key === "object") { Object.keys(key).forEach(function (k) { o[k] = key[k]; }); }
+        else { o[key] = value; }
+        save(o);
+        return o;
+      },
+      update: function (fn) { var o = load(); var next = fn(o); save(next && typeof next === "object" ? next : o); return o; },
+      subscribe: function (cb) {
+        listeners.push(cb);
+        return function () { var i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1); };
+      },
+    };
+  }
+  var serviceCache = {};
+  function servicesOf(pluginId) {
+    if (!serviceCache[pluginId]) {
+      var settings = makeSettingsService(pluginId);
+      serviceCache[pluginId] = { settings: settings, config: settings };
+    }
+    return serviceCache[pluginId];
+  }
+
+  function SlotHost(props) {
+    var entry = props.entry;
+    var PluginComponent = entry.Component;
+    var t = function (k) { return typeof k === "string" ? k : String(k); };
+    var services = servicesOf(entry.pluginId);
+
+    // 插件组件在 DSH 里能拿到一整套 props（ctx / config / t / theme…）。
+    // 少给任何一个，很多组件第一行就 return null，界面看着像没渲染。
+    var pluginProps = {
+      useProjection: function (id) { return projections[id]; },
+      slotName: props.slotName,
+      pluginId: entry.pluginId,
+      config: services.settings.all(),
+      ctx: {
+        config: services.settings.all(),
+        services: services,
+        get: function (name) { return services[name]; },
+        on: function () { return function () {}; },
+        emit: function () {},
+        logger: { info: function () {}, warn: function () {}, error: function () {}, debug: function () {} },
+      },
+      t: t,
+      i18n: { t: t, language: "zh-CN" },
+      useI18n: function () { return { t: t }; },
+      useTheme: function () { return "light"; },
+      theme: "light",
+      compact: true,
+    };
+
+    try {
+      var vnode = PluginComponent(pluginProps);
+      if (vnode === null || vnode === undefined || vnode === false) {
+        return Preact.createElement("div", { class: "dsh-error" },
+          "插件组件在这个上下文里返回了空（槽位 " + props.slotName + "，组件 " + entry.id + "）");
+      }
+      return vnode;
+    } catch (e) {
+      reportError("render(" + entry.id + ")", e);
+      return Preact.createElement("div", { class: "dsh-error" },
+        "渲染失败: " + (e && e.message ? e.message : String(e)));
+    }
+  }
+
+  var activeSlot = null;
+
+  function chipLabel(name) {
+    var n = String(name || "");
+    if (n.indexOf("settings") >= 0) return "设置";
+    if (n.indexOf("header") >= 0) return "页头";
+    if (n.indexOf("footer") >= 0) return "页脚";
+    if (n.indexOf("sidebar") >= 0) return "侧栏";
+    if (n.indexOf("composer") >= 0 || n.indexOf("input") >= 0) return "输入区";
+    if (n.indexOf("message") >= 0) return "消息";
+    var last = n.split(".").pop();
+    return last && last.length <= 12 ? last : n.slice(0, 12);
+  }
+
+  function renderChips(names) {
+    var box = document.getElementById("dsh-chips");
+    if (!box) return;
+    box.innerHTML = "";
+    if (names.length === 0) { box.style.display = "none"; return; }
+    box.style.display = "flex";
+    names.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = chipLabel(n);
+      b.className = "dsh-chip" + (n === activeSlot ? " on" : "");
+      b.onclick = function () { renderSlot(n); };
+      box.appendChild(b);
+    });
+  }
+
+  function renderSlot(filterName) {
+    var root = document.getElementById("dsh-slot-root");
+    if (!root) return;
+    var names = Object.keys(slotComponents);
+    if (filterName || activeSlot) activeSlot = filterName || activeSlot;
+    renderChips(names);
+    var children = [];
+    names.forEach(function (slotName) {
+      if (activeSlot && slotName !== activeSlot) return;
+      var list = slotComponents[slotName] || [];
+      list.forEach(function (entry) {
+        children.push(Preact.createElement(SlotHost, {
+          key: slotName + ":" + entry.id, entry: entry, slotName: slotName,
+        }));
+      });
+    });
+    if (children.length === 0) {
+      Preact.render(null, root);
+      return;
+    }
+    Preact.render(Preact.createElement(Preact.Fragment, null, children), root);
+    var h = document.body.scrollHeight;
+    bridgePost({ type: "rendered", count: children.length, height: h });
+    console.log("[sandbox] rendered " + children.length + " slot component(s), height=" + h);
+  }
+
+  function renderAll() { renderSlot(null); }
+
+  window.__dshRenderSlot = function (n) {
+    try { activeSlot = n || null; renderSlot(n || null); } catch (e) { reportError("renderSlot", e); }
+  };
+
+  // ---- 宿主 → WebView ----
+  window.DshSandbox = {
+    /** 执行一段插件客户端脚本 */
+    runScript: function (source, pluginId) {
+      try {
+        // 用间接 eval 保持在全局作用域，插件顶层的 window 访问才有效
+        var fn = new Function("window", "document", "console", "module", "exports", "require", "define",
+          source + "\n//# sourceURL=dsh-plugin-" + pluginId + ".js");
+        fn(window, document, console, undefined, undefined,
+          makeRequire(pluginId), undefined);
+        return { ok: true };
+      } catch (e) {
+        reportError("runScript(" + pluginId + ")", e);
+        return { ok: false, error: String(e) };
+      }
+    },
+    /** 回填投影状态，插件里 useProjection(id) 就能拿到 */
+    setProjection: function (pluginId, state) {
+      projections[pluginId] = state;
+      renderAll();
+    },
+    /** 清空并重新渲染 */
+    clear: function () {
+      slotComponents = {};
+      renderAll();
+    },
+    /** 诊断信息 */
+    describe: function () {
+      return JSON.stringify({
+        modules: Object.keys(modules),
+        slots: Object.keys(slotComponents).reduce(function (acc, k) {
+          acc[k] = (slotComponents[k] || []).map(function (s) {
+            return { id: s.id, order: s.order, pluginId: s.pluginId };
+          });
+          return acc;
+        }, {}),
+        errors: errorLog.slice(-10),
+        height: document.body.scrollHeight,
+      });
+    },
+  };
+
+  // 通知宿主：沙箱就绪
+  bridgePost({ type: "ready" });
+  document.addEventListener("DOMContentLoaded", function () {
+    bridgePost({ type: "ready" });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.cursor
+.history
+.kotlin
+
+# 构建产物与签名（开源仓库不收录）
+dist/
+app/build/
+build-logic/build/
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
+
+# 本地运行数据
+workspace/
+.env
+*.log
+
+# 自用版专属资源（edition=self 的 sourceSets），不进公开仓库
+app/src/self/
+
+# 占位素材工作目录
+_open_src/
+
+# 内部文档（含破甲链路、插件包分发、服务器地址），只留本地
+docs/HANDOVER*
+开源发布指南.md
