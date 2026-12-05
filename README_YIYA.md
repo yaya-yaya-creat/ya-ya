@@ -9,13 +9,15 @@
 | 应用名 | yi-ya（8 个语系） |
 | 手机操作 | `phone_use`：截屏 → 读元素 → 点击 / 滑动 / 输入 / 启动应用（无障碍实现） |
 | 文件能力 | `device_file` 读写 /sdcard，`app_files` 管理应用私有目录 |
+| 逆向分析 | 内置 Ubuntu 工作区（Node 24 + git），apktool / jadx / radare2 自行安装即用 |
+| 自动化 | 多步任务编排、批量处理、定时重复执行，工作区带 shell 与 cron |
 | 提示词插件 | **APK 不含任何提示词文本**；需要时在「插件」页填入插件包地址安装，卸载后即恢复默认 |
 | 插件面板 | 自研沙箱渲染插件 `client.js`，支持槽位胶囊；官方网页面板已移除 |
-| 体积 | 71 MB（不含内置 rootfs；需要 Linux 终端时按需下载） |
+| 体积 | 自用版 182 MB（含内置 rootfs）/ 开源版 159 MB |
 
 ## 安装
 
-1. 下载 `dist/yi-ya-arm64-v8a.apk`（或自行构建）
+1. 从 [Releases](../../releases) 下载 `yi-ya-open-arm64-v8a.apk`（大部分手机）或 `universal`（模拟器通用）
 2. 覆盖安装即可，不丢数据
 3. 首次进入：设置 Provider（baseUrl / apiKey / model）
 4. 需要操作手机：开启无障碍；需要读写全盘：授予「所有文件访问」
